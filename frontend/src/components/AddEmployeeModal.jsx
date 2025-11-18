@@ -18,8 +18,6 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
   });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
-  const [showCredentialModal, setShowCredentialModal] = useState(false);
-  const [newEmployeeData, setNewEmployeeData] = useState(null);
 
   // Generate strong password function
   const generatePassword = () => {
@@ -94,8 +92,6 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
       });
     }
     setErrors({});
-    setShowCredentialModal(false);
-    setNewEmployeeData(null);
   }, [employee, isOpen, user?.branch]);
 
   // Helper function to parse Django error responses
@@ -183,17 +179,14 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries(['employees']);
+      onClose();
       
-      // Show credential modal for new employees only
+      // Show different success messages for create vs update
       if (!employee) {
-        setNewEmployeeData({
-          ...data,
-          password: formData.password, // Store the password for download
-          branch_name: branches.find(b => b.id === data.branch)?.name || 'N/A'
-        });
-        setShowCredentialModal(true);
+        if (onSuccess) {
+          onSuccess(`Employee created successfully! Login credentials have been sent to ${data.email}`);
+        }
       } else {
-        onClose();
         if (onSuccess) {
           onSuccess('Employee updated successfully');
         }
@@ -258,94 +251,6 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
       password: newPassword,
       password_confirm: newPassword
     }));
-  };
-
-  const handleDownloadCredentials = async () => {
-    if (!newEmployeeData) return;
-
-    const credentialText = `
-=====================================
-   EMPLOYEE LOGIN CREDENTIALS
-=====================================
-
-Hello ${newEmployeeData.first_name},
-
-Welcome to HappyPharmacy! Below are your login credentials:
-
-Username/Email: ${newEmployeeData.email}
-Temporary Password: ${newEmployeeData.password}
-Branch: ${newEmployeeData.branch_name}
-
-Login URL: http://127.0.0.1:8000/login/
-
-IMPORTANT SECURITY INSTRUCTIONS:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-⚠️  This is a TEMPORARY password that expires in 7 days.
-⚠️  You MUST change your password upon first login.
-⚠️  Do NOT share your credentials with anyone.
-⚠️  Keep this information secure and confidential.
-
-FIRST LOGIN STEPS:
-──────────────────
-1. Go to the login URL above
-2. Enter your email and temporary password
-3. You will be prompted to create a new password
-4. Choose a strong password (min. 8 characters)
-5. Complete your profile setup if required
-
-If you have any issues logging in, please contact your branch manager.
-
-Generated on: ${new Date().toLocaleString()}
-
-=====================================
-    HappyPharmacy System
-=====================================
-    `.trim();
-
-    // Create and download file
-    const blob = new Blob([credentialText], { type: 'text/plain' });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${newEmployeeData.first_name}_${newEmployeeData.last_name}_credentials.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-
-    // Log credential download in audit log
-    try {
-      await fetch('http://127.0.0.1:8000/api/auth/audit-logs/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-        body: JSON.stringify({
-          action: 'download_credentials',
-          table_name: 'users',
-          record_id: newEmployeeData.id,
-          details: {
-            employee_name: `${newEmployeeData.first_name} ${newEmployeeData.last_name}`,
-            employee_email: newEmployeeData.email,
-            downloaded_at: new Date().toISOString(),
-          }
-        }),
-      });
-    } catch (error) {
-      console.error('Failed to log credential download:', error);
-      // Don't show error to user as download already succeeded
-    }
-  };
-
-  const handleCloseCredentialModal = () => {
-    setShowCredentialModal(false);
-    setNewEmployeeData(null);
-    onClose();
-    if (onSuccess) {
-      onSuccess('Employee created successfully');
-    }
   };
 
   if (!isOpen) return null;
@@ -641,94 +546,6 @@ Generated on: ${new Date().toLocaleString()}
           </div>
         </form>
       </div>
-
-      {/* Credential Download Modal */}
-      {showCredentialModal && newEmployeeData && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[60] p-4">
-          <div className="bg-white rounded-lg shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="bg-green-600 text-white p-4 rounded-t-lg sticky top-0 z-10">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Employee Created Successfully!
-              </h2>
-            </div>
-
-            {/* Body */}
-            <div className="p-4">
-              <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 mb-3">
-                <div className="flex">
-                  <div className="flex-shrink-0">
-                    <svg className="h-5 w-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div className="ml-3">
-                    <p className="text-sm text-yellow-700 font-semibold">
-                      Save these credentials now!
-                    </p>
-                    <p className="text-xs text-yellow-600 mt-1">
-                      You won't be able to see this password again.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-gray-50 rounded-lg p-3 border border-gray-200 space-y-2">
-                <div>
-                  <label className="text-xs font-semibold text-gray-500 uppercase">Employee Name</label>
-                  <p className="text-base font-semibold text-gray-900">{newEmployeeData.first_name} {newEmployeeData.last_name}</p>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-gray-500 uppercase">Email / Username</label>
-                  <p className="text-sm font-mono text-gray-800 bg-white px-2 py-1 rounded border">{newEmployeeData.email}</p>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-gray-500 uppercase">Temporary Password</label>
-                  <p className="text-sm font-mono text-gray-800 bg-white px-2 py-1 rounded border font-bold">{newEmployeeData.password}</p>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-gray-500 uppercase">Branch</label>
-                  <p className="text-sm text-gray-800">{newEmployeeData.branch_name}</p>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-gray-500 uppercase">Role</label>
-                  <p className="text-sm text-gray-800 capitalize">{newEmployeeData.role}</p>
-                </div>
-              </div>
-
-              <div className="mt-3 bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <h4 className="font-semibold text-blue-900 text-sm mb-1">📋 Next Steps:</h4>
-                <ul className="text-xs text-blue-800 space-y-1 list-disc list-inside">
-                  <li>Download credentials using button below</li>
-                  <li>Securely share with the employee</li>
-                  <li>Employee must change password on first login</li>
-                  <li>Temporary password expires in 7 days</li>
-                </ul>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="bg-gray-50 px-4 py-3 rounded-b-lg flex justify-between items-center border-t sticky bottom-0 z-10">
-              <button
-                onClick={handleDownloadCredentials}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-semibold text-sm"
-              >
-                <Download className="w-4 h-4" />
-                Download Credentials
-              </button>
-              <button
-                onClick={handleCloseCredentialModal}
-                className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition text-sm"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

@@ -19,30 +19,55 @@ const SettingsPage = () => {
   const { data: branch, isLoading } = useQuery({
     queryKey: ['branch', user?.branch],
     queryFn: async () => {
-      if (!user?.branch) {
-        // Initialize form with user's data for creating a new branch
-        setFormData({
-          pharmacy_name: `${user?.first_name || 'My'} Pharmacy`,
-          name: 'Main Branch',
-          location: '',
-          phone: user?.phone || '',
+      // If user has a branch ID, fetch that specific branch
+      if (user?.branch) {
+        const response = await fetch(`http://127.0.0.1:8000/api/auth/branches/${user.branch}/`, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
+          },
         });
-        return null;
+        if (!response.ok) throw new Error('Failed to fetch branch');
+        const data = await response.json();
+        setFormData({
+          pharmacy_name: data.pharmacy_name || '',
+          name: data.name || '',
+          location: data.location || '',
+          phone: data.phone || '',
+        });
+        return data;
       }
-      const response = await fetch(`http://127.0.0.1:8000/api/auth/branches/${user.branch}/`, {
+      
+      // If user doesn't have a branch ID, check if they own any branches
+      const response = await fetch('http://127.0.0.1:8000/api/auth/branches/', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
         },
       });
-      if (!response.ok) throw new Error('Failed to fetch branch');
-      const data = await response.json();
+      if (!response.ok) throw new Error('Failed to fetch branches');
+      const branches = await response.json();
+      
+      // If user owns a branch, use the first one and update user context
+      if (branches.length > 0) {
+        const ownedBranch = branches[0];
+        setFormData({
+          pharmacy_name: ownedBranch.pharmacy_name || '',
+          name: ownedBranch.name || '',
+          location: ownedBranch.location || '',
+          phone: ownedBranch.phone || '',
+        });
+        // Update user context with the branch ID
+        updateUser({ branch: ownedBranch.id });
+        return ownedBranch;
+      }
+      
+      // No branch exists, initialize form for creating a new one
       setFormData({
-        pharmacy_name: data.pharmacy_name || '',
-        name: data.name || '',
-        location: data.location || '',
-        phone: data.phone || '',
+        pharmacy_name: `${user?.first_name || 'My'} Pharmacy`,
+        name: 'Main Branch',
+        location: '',
+        phone: user?.phone || '',
       });
-      return data;
+      return null;
     },
   });
 

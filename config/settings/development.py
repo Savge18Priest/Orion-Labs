@@ -17,8 +17,8 @@ CORS_ALLOW_ALL_ORIGINS = True
 # CSRF - Allow all trusted origins in development
 CSRF_TRUSTED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000']
 
-# Email backend for development
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# Email backend for development - Use SMTP to actually send emails
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 
 # Disable some security features in development
 SECURE_SSL_REDIRECT = False

@@ -63,10 +63,10 @@ class UserViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.role == 'owner':
             # Owners can see all users in their branches
-            return User.objects.filter(branch__owner=user)
+            return User.objects.filter(branch__owner=user).select_related('branch')
         else:
             # Attendants can only see themselves
-            return User.objects.filter(id=user.id)
+            return User.objects.filter(id=user.id).select_related('branch')
     
     @extend_schema(
         description="Get current user profile",
@@ -76,7 +76,9 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def me(self, request):
         """Get current user profile"""
-        serializer = self.get_serializer(request.user)
+        # Refresh user from database with related branch to get latest data
+        user = User.objects.select_related('branch').get(pk=request.user.pk)
+        serializer = self.get_serializer(user)
         return Response(serializer.data)
 
 
@@ -106,8 +108,13 @@ class BranchViewSet(viewsets.ModelViewSet):
             return Branch.objects.filter(id=user.branch_id) if user.branch else Branch.objects.none()
     
     def perform_create(self, serializer):
-        """Set owner to current user"""
-        serializer.save(owner=self.request.user)
+        """Set owner to current user and assign branch to user"""
+        branch = serializer.save(owner=self.request.user)
+        
+        # If the user doesn't have a branch yet, assign this new branch to them
+        if not self.request.user.branch:
+            self.request.user.branch = branch
+            self.request.user.save(update_fields=['branch'])
 
 
 @extend_schema_view(
@@ -200,6 +207,10 @@ def login_view(request):
     serializer.is_valid(raise_exception=True)
     
     user = serializer.validated_data['user']
+    
+    # Refresh user from database with related branch to get latest data
+    user = User.objects.select_related('branch').get(pk=user.pk)
+    
     refresh = RefreshToken.for_user(user)
     
     # Create attendance record for login

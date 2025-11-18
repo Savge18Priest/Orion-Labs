@@ -116,12 +116,18 @@ class UserCreateSerializer(serializers.ModelSerializer):
         """Create user with hashed password and auto-create branch for owners"""
         from datetime import timedelta
         from django.utils import timezone
+        from django.core.mail import send_mail
+        from django.template.loader import render_to_string
+        from django.conf import settings
         
         validated_data.pop('password_confirm')
         password = validated_data.pop('password')
         location = validated_data.pop('location', None)
         pharmacy_name = validated_data.pop('pharmacy_name', None)
         branch_name = validated_data.pop('branch_name', None)
+        
+        # Store password for email (before hashing)
+        plain_password = password
         
         # If user is an owner without a branch, create default branch
         if validated_data.get('role') == 'owner' and not validated_data.get('branch'):
@@ -162,6 +168,39 @@ class UserCreateSerializer(serializers.ModelSerializer):
         if user.role == 'owner' and user.branch and not user.branch.owner:
             user.branch.owner = user
             user.branch.save()
+        
+        # Send email with credentials for employee accounts
+        if is_employee_creation and user.branch:
+            try:
+                # Build change password URL (frontend URL)
+                frontend_url = settings.CORS_ALLOWED_ORIGINS[0] if settings.CORS_ALLOWED_ORIGINS else 'http://localhost:3000'
+                change_password_url = f"{frontend_url}/change-password"
+                
+                # Render email template
+                html_message = render_to_string('users/employee_credentials_email.html', {
+                    'pharmacy_name': user.branch.pharmacy_name,
+                    'branch_name': user.branch.name,
+                    'employee_name': user.get_full_name(),
+                    'email': user.email,
+                    'password': plain_password,
+                    'role': user.get_role_display(),
+                    'change_password_url': change_password_url,
+                })
+                
+                # Send email
+                send_mail(
+                    subject=f'Your {user.branch.pharmacy_name} Account Credentials',
+                    message=f'Your login credentials:\n\nEmail: {user.email}\nTemporary Password: {plain_password}\n\nPlease change your password at: {change_password_url}',
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    html_message=html_message,
+                    fail_silently=False,
+                )
+            except Exception as e:
+                # Log error but don't fail user creation
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Failed to send credentials email to {user.email}: {str(e)}")
         
         return user
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { v4 as uuidv4 } from 'uuid';
-import { Search, Plus, Minus, ShoppingCart, DollarSign, Smartphone, AlertTriangle, CheckCircle, PackagePlus, Trash2, X } from 'lucide-react';
+import { Search, Plus, Minus, ShoppingCart, DollarSign, Smartphone, AlertTriangle, CheckCircle, PackagePlus, Trash2, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { productsAPI, salesAPI } from '../services/api';
 import { addPendingSale } from '../services/db';
 import { useAuth } from '../contexts/AuthContext';
@@ -18,6 +18,8 @@ const SalesEntry = () => {
   const [paymentType, setPaymentType] = useState('cash');
   const [message, setMessage] = useState(null);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [recentSalesPage, setRecentSalesPage] = useState(1);
+  const recentSalesPerPage = 5;
 
   // Fetch products with stock
   const { data: productsData, isLoading: productsLoading } = useQuery({
@@ -95,6 +97,7 @@ const SalesEntry = () => {
       
       newCart[existingItemIndex].quantity = newQuantity;
       setCart(newCart);
+      showMessage(`Added to cart: ${product.name}`, 'success');
     } else {
       // Add new item to cart
       if (quantity > product.current_stock) {
@@ -107,9 +110,11 @@ const SalesEntry = () => {
         product,
         quantity
       }]);
+      showMessage(`Added to cart: ${product.name}`, 'success');
     }
     
-    setSearchTerm('');
+    // Don't clear search term - allow adding multiple products
+    // setSearchTerm('');
   };
 
   const updateCartItemQuantity = (itemId, newQuantity) => {
@@ -266,9 +271,18 @@ const SalesEntry = () => {
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="input-field pl-10"
+                    className="input-field pl-10 pr-10"
                     placeholder="Type product name to add to cart..."
                   />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchTerm('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  )}
                 </div>
 
                 {/* Search Results */}
@@ -277,27 +291,40 @@ const SalesEntry = () => {
                     {productsLoading ? (
                       <div className="p-4 text-center text-gray-500">Searching...</div>
                     ) : productsData?.data?.results?.length > 0 ? (
-                      productsData.data.results.map((product) => (
-                        <button
-                          key={product.id}
-                          type="button"
-                          onClick={() => handleProductSelect(product)}
-                          className="w-full p-3 hover:bg-gray-50 border-b border-gray-100 last:border-0 text-left transition-colors"
-                        >
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <p className="font-medium text-gray-900">{product.name}</p>
-                              <p className="text-sm text-gray-500">{product.category}</p>
+                      productsData.data.results.map((product) => {
+                        const inCart = cart.find(item => item.product.id === product.id);
+                        return (
+                          <button
+                            key={product.id}
+                            type="button"
+                            onClick={() => handleProductSelect(product)}
+                            className={`w-full p-3 hover:bg-gray-50 border-b border-gray-100 last:border-0 text-left transition-colors ${
+                              inCart ? 'bg-primary-50' : ''
+                            }`}
+                          >
+                            <div className="flex justify-between items-start">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium text-gray-900">{product.name}</p>
+                                  {inCart && (
+                                    <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-primary-100 text-primary-800 rounded-full">
+                                      <CheckCircle className="h-3 w-3 mr-1" />
+                                      {inCart.quantity} in cart
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-sm text-gray-500">{product.category}</p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-bold text-primary-600">₵{product.price}</p>
+                                <p className={`text-xs ${product.is_low_stock ? 'text-red-600' : 'text-gray-500'}`}>
+                                  {product.current_stock} in stock
+                                </p>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <p className="font-bold text-primary-600">₵{product.price}</p>
-                              <p className={`text-xs ${product.is_low_stock ? 'text-red-600' : 'text-gray-500'}`}>
-                                {product.current_stock} in stock
-                              </p>
-                            </div>
-                          </div>
-                        </button>
-                      ))
+                          </button>
+                        );
+                      })
                     ) : (
                       <div className="p-4">
                         <p className="text-center text-gray-500 mb-3">
@@ -482,34 +509,63 @@ const SalesEntry = () => {
               <h3 className="text-lg font-bold text-gray-900 mb-4">Recent Sales</h3>
               <div className="space-y-3">
                 {recentSales?.data?.length > 0 ? (
-                  recentSales.data.map((sale) => (
-                    <div key={sale.id} className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                      <div className="flex justify-between items-start">
-                        <div className="flex-1">
-                          <p className="font-medium text-gray-900 text-sm">{sale.product_name}</p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            {sale.quantity} × ₵{sale.unit_price}
-                          </p>
-                          <p className="text-xs text-gray-400 mt-1">
-                            {new Date(sale.sale_date).toLocaleTimeString('en-US', {
-                              hour: '2-digit',
-                              minute: '2-digit'
-                            })}
-                          </p>
+                  <>
+                    {recentSales.data
+                      .slice((recentSalesPage - 1) * recentSalesPerPage, recentSalesPage * recentSalesPerPage)
+                      .map((sale) => (
+                        <div key={sale.id} className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                          <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                              <p className="font-medium text-gray-900 text-sm">{sale.product_name}</p>
+                              <p className="text-xs text-gray-500 mt-1">
+                                {sale.quantity} × ₵{sale.unit_price}
+                              </p>
+                              <p className="text-xs text-gray-400 mt-1">
+                                {new Date(sale.sale_date).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-bold text-primary-600">₵{sale.total_price}</p>
+                              <span className={`inline-block px-2 py-0.5 text-xs rounded-full mt-1 ${
+                                sale.payment_type === 'cash' 
+                                  ? 'bg-green-100 text-green-800'
+                                  : 'bg-blue-100 text-blue-800'
+                              }`}>
+                                {sale.payment_type === 'cash' ? 'Cash' : 'MoMo'}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <p className="font-bold text-primary-600">₵{sale.total_price}</p>
-                          <span className={`inline-block px-2 py-0.5 text-xs rounded-full mt-1 ${
-                            sale.payment_type === 'cash' 
-                              ? 'bg-green-100 text-green-800'
-                              : 'bg-blue-100 text-blue-800'
-                          }`}>
-                            {sale.payment_type === 'cash' ? 'Cash' : 'MoMo'}
-                          </span>
-                        </div>
+                      ))}
+                    
+                    {/* Pagination */}
+                    {recentSales.data.length > recentSalesPerPage && (
+                      <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+                        <button
+                          onClick={() => setRecentSalesPage(prev => Math.max(1, prev - 1))}
+                          disabled={recentSalesPage === 1}
+                          className="flex items-center text-sm text-gray-600 hover:text-gray-900 disabled:text-gray-400 disabled:cursor-not-allowed"
+                        >
+                          <ChevronLeft className="h-4 w-4 mr-1" />
+                          Previous
+                        </button>
+                        <span className="text-xs text-gray-500">
+                          Page {recentSalesPage} of {Math.ceil(recentSales.data.length / recentSalesPerPage)}
+                        </span>
+                        <button
+                          onClick={() => setRecentSalesPage(prev => Math.min(Math.ceil(recentSales.data.length / recentSalesPerPage), prev + 1))}
+                          disabled={recentSalesPage >= Math.ceil(recentSales.data.length / recentSalesPerPage)}
+                          className="flex items-center text-sm text-gray-600 hover:text-gray-900 disabled:text-gray-400 disabled:cursor-not-allowed"
+                        >
+                          Next
+                          <ChevronRight className="h-4 w-4 ml-1" />
+                        </button>
                       </div>
-                    </div>
-                  ))
+                    )}
+                  </>
                 ) : (
                   <p className="text-sm text-gray-500 text-center py-8">No recent sales</p>
                 )}
