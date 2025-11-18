@@ -1,6 +1,6 @@
-# PharmTrack - Pharmacy Sales & Inventory Management System
+# OrionPharmacy - Pharmacy Sales & Inventory Management System
 
-A simple, offline-capable web application for pharmacy attendants in Ghana to record sales and track inventory with automatic WhatsApp notifications for owners.
+A simple, offline-capable web application for pharmacy attendants in Ghana to record sales and track inventory with automatic Telegram notifications for owners.
 
 ## 🎯 Features
 
@@ -9,7 +9,7 @@ A simple, offline-capable web application for pharmacy attendants in Ghana to re
 - **Automatic Stock Reduction**: Stock levels update automatically after each sale
 - **WhatsApp Notifications**: 
   - Low stock alerts when inventory runs low
-  - Daily sales summaries at 7 PM
+  - Daily sales summaries at 10:30 PM
 - **Mobile-First Design**: Optimized for phone usage
 - **Role-Based Access**: Separate views for owners and attendants
 
@@ -101,17 +101,16 @@ Edit `.env` with your actual values:
 ```env
 SECRET_KEY=your-secret-key-here
 DEBUG=True
-DATABASE_URL=postgresql://user:password@localhost:5432/pharmtrack
+DATABASE_URL=postgresql://user:password@localhost:5432/orionpharmacy
 REDIS_URL=redis://localhost:6379/0
-WHATSAPP_TOKEN=your-whatsapp-token
-WHATSAPP_PHONE_ID=your-phone-number-id
+TELEGRAM_TOKEN=your-telegram-token
 ```
 
 5. **Create PostgreSQL database**
 ```powershell
 # Using psql
 psql -U postgres
-CREATE DATABASE pharmtrack;
+CREATE DATABASE orionpharmacy;
 CREATE USER pharmuser WITH PASSWORD 'yourpassword';
 GRANT ALL PRIVILEGES ON DATABASE pharmtrack TO pharmuser;
 \q
@@ -221,10 +220,8 @@ DATABASE_URL=postgresql://user:password@localhost:5432/pharmtrack
 # Redis
 REDIS_URL=redis://localhost:6379/0
 
-# WhatsApp Cloud API
-WHATSAPP_TOKEN=your-whatsapp-token
-WHATSAPP_PHONE_ID=your-phone-number-id
-WHATSAPP_API_URL=https://graph.facebook.com/v18.0
+# Telegram Cloud API
+TELEGRAM_TOKEN=your-telegram-token
 
 # CORS
 CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
@@ -345,7 +342,7 @@ For issues and questions, contact the development team.
 ### Phase 1 (MVP) ✅
 - [x] Sales entry
 - [x] Automatic stock reduction
-- [x] WhatsApp notifications
+- [x] Telegram notifications
 - [x] Offline sync
 - [x] Dashboard
 
