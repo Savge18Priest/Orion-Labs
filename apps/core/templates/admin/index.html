@@ -1,0 +1,40 @@
+{% extends "admin/index.html" %}
+{% load static %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+    .dashboard-link {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white !important;
+        padding: 15px 25px;
+        border-radius: 8px;
+        display: inline-block;
+        text-decoration: none;
+        font-weight: bold;
+        margin: 20px 0;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        transition: transform 0.2s;
+    }
+    .dashboard-link:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        color: white !important;
+    }
+    .dashboard-link::before {
+        content: '📊 ';
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px;">
+    <a href="{% url 'admin-dashboard' %}" class="dashboard-link">
+        View System Dashboard
+    </a>
+    <p style="color: #666; margin-top: 10px;">
+        Get a comprehensive overview of all users, branches, sales, and system statistics
+    </p>
+</div>
+{{ block.super }}
+{% endblock %}

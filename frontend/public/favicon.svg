@@ -1,0 +1,12 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle -->
+  <circle cx="32" cy="32" r="32" fill="#10B981"/>
+  
+  <!-- Pharmacy cross -->
+  <rect x="26" y="14" width="12" height="36" rx="2" fill="white"/>
+  <rect x="14" y="26" width="36" height="12" rx="2" fill="white"/>
+  
+  <!-- Inner cross detail -->
+  <rect x="28" y="16" width="8" height="32" fill="#D1FAE5"/>
+  <rect x="16" y="28" width="32" height="8" fill="#D1FAE5"/>
+</svg>

@@ -1,0 +1,267 @@
+"""
+User serializers
+"""
+
+from rest_framework import serializers
+from django.contrib.auth import authenticate
+from rest_framework_simplejwt.tokens import RefreshToken
+from .models import User, Branch, AuditLog, Attendance
+from apps.core.utils.sanitization import (
+    sanitize_text_input, sanitize_email, sanitize_phone_number
+)
+
+
+class BranchSerializer(serializers.ModelSerializer):
+    """Serializer for Branch model"""
+    
+    owner_name = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = Branch
+        fields = [
+            'id', 'owner', 'owner_name', 'pharmacy_name', 'name', 'location', 
+            'phone', 'is_active', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at', 'owner_name']
+    
+    def validate_pharmacy_name(self, value):
+        """Sanitize pharmacy name"""
+        return sanitize_text_input(value, max_length=200, allow_special_chars=False)
+    
+    def validate_name(self, value):
+        """Sanitize branch name"""
+        return sanitize_text_input(value, max_length=200, allow_special_chars=False)
+    
+    def validate_location(self, value):
+        """Sanitize location"""
+        return sanitize_text_input(value, max_length=500)
+    
+    def validate_phone(self, value):
+        """Sanitize and validate phone number"""
+        sanitized = sanitize_phone_number(value)
+        if not sanitized:
+            raise serializers.ValidationError("Invalid phone number format")
+        return sanitized
+    
+    def get_owner_name(self, obj):
+        return obj.owner.get_full_name()
+
+
+class UserSerializer(serializers.ModelSerializer):
+    """Serializer for User model"""
+    
+    pharmacy_name = serializers.SerializerMethodField()
+    branch_name = serializers.SerializerMethodField()
+    full_name = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = User
+        fields = [
+            'id', 'email', 'phone', 'first_name', 'last_name', 'full_name',
+            'role', 'branch', 'pharmacy_name', 'branch_name', 'is_active', 'must_change_password', 'created_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'full_name', 'pharmacy_name', 'branch_name']
+        extra_kwargs = {
+            'password': {'write_only': True}
+        }
+    
+    def get_pharmacy_name(self, obj):
+        return obj.branch.pharmacy_name if obj.branch else None
+    
+    def get_branch_name(self, obj):
+        return obj.branch.name if obj.branch else None
+    
+    def get_full_name(self, obj):
+        return obj.get_full_name()
+
+
+class UserCreateSerializer(serializers.ModelSerializer):
+    """Serializer for creating new users"""
+    
+    password = serializers.CharField(write_only=True, required=True, style={'input_type': 'password'})
+    password_confirm = serializers.CharField(write_only=True, required=True, style={'input_type': 'password'})
+    location = serializers.CharField(write_only=True, required=False, help_text="Pharmacy location (for owners)")
+    pharmacy_name = serializers.CharField(write_only=True, required=False, help_text="Pharmacy business name (for owners)")
+    branch_name = serializers.CharField(write_only=True, required=False, help_text="Branch name (for owners)")
+    
+    class Meta:
+        model = User
+        fields = [
+            'email', 'phone', 'first_name', 'last_name',
+            'role', 'branch', 'location', 'pharmacy_name', 'branch_name', 'password', 'password_confirm'
+        ]
+    
+    def validate(self, attrs):
+        """Validate passwords match"""
+        if attrs.get('password') != attrs.get('password_confirm'):
+            raise serializers.ValidationError({"password": "Passwords do not match"})
+        
+        # For owners, location, pharmacy_name, and branch_name are required if no branch specified
+        if attrs.get('role') == 'owner' and not attrs.get('branch'):
+            if not attrs.get('location'):
+                raise serializers.ValidationError({"location": "Owners must provide a pharmacy location"})
+            if not attrs.get('pharmacy_name'):
+                raise serializers.ValidationError({"pharmacy_name": "Pharmacy name is required"})
+            if not attrs.get('branch_name'):
+                raise serializers.ValidationError({"branch_name": "Branch name is required"})
+        
+        # Validate attendants/managers/cashiers have branch or owner provides it
+        if attrs.get('role') in ['attendant', 'cashier', 'manager'] and not attrs.get('branch'):
+            # Branch will be assigned automatically from creating user's branch
+            pass
+        
+        return attrs
+    
+    def create(self, validated_data):
+        """Create user with hashed password and auto-create branch for owners"""
+        from datetime import timedelta
+        from django.utils import timezone
+        
+        validated_data.pop('password_confirm')
+        password = validated_data.pop('password')
+        location = validated_data.pop('location', None)
+        pharmacy_name = validated_data.pop('pharmacy_name', None)
+        branch_name = validated_data.pop('branch_name', None)
+        
+        # If user is an owner without a branch, create default branch
+        if validated_data.get('role') == 'owner' and not validated_data.get('branch'):
+            if location and pharmacy_name and branch_name:
+                # Create branch with pharmacy name and branch name
+                branch = Branch.objects.create(
+                    pharmacy_name=pharmacy_name,
+                    name=branch_name,
+                    location=location,
+                    phone=validated_data.get('phone'),
+                    owner_id=None  # Will be updated after user creation
+                )
+                validated_data['branch'] = branch
+        
+        # If creating an employee and no branch specified, use request user's branch
+        elif validated_data.get('role') != 'owner' and not validated_data.get('branch'):
+            request = self.context.get('request')
+            if request and hasattr(request, 'user') and request.user.branch:
+                validated_data['branch'] = request.user.branch
+        
+        # For non-owner users created by owners, set temporary password flags
+        request = self.context.get('request')
+        is_employee_creation = (
+            validated_data.get('role') != 'owner' and 
+            request and hasattr(request, 'user') and 
+            request.user.role == 'owner'
+        )
+        
+        if is_employee_creation:
+            validated_data['must_change_password'] = True
+            validated_data['password_expires_at'] = timezone.now() + timedelta(days=7)
+        
+        user = User.objects.create_user(**validated_data)
+        user.set_password(password)
+        user.save()
+        
+        # Update branch owner if we created a branch for an owner
+        if user.role == 'owner' and user.branch and not user.branch.owner:
+            user.branch.owner = user
+            user.branch.save()
+        
+        return user
+
+
+class LoginSerializer(serializers.Serializer):
+    """Serializer for user login"""
+    
+    email = serializers.EmailField(required=True)
+    password = serializers.CharField(required=True, write_only=True, style={'input_type': 'password'})
+    
+    def validate(self, attrs):
+        """Authenticate user"""
+        from django.utils import timezone
+        
+        email = attrs.get('email')
+        password = attrs.get('password')
+        
+        if email and password:
+            user = authenticate(username=email, password=password)
+            
+            if not user:
+                raise serializers.ValidationError("Invalid email or password")
+            
+            if not user.is_active:
+                raise serializers.ValidationError("User account is disabled")
+            
+            # Check if temporary password has expired
+            if user.password_expires_at and timezone.now() > user.password_expires_at:
+                raise serializers.ValidationError(
+                    "Your temporary password has expired. Please contact your administrator for a new password."
+                )
+
+            attrs['user'] = user
+            return attrs
+        else:
+            raise serializers.ValidationError("Must include email and password")
+
+
+class LoginResponseSerializer(serializers.Serializer):
+    """Serializer for login response"""
+
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+    user = UserSerializer()
+
+
+class LogoutSerializer(serializers.Serializer):
+    """Serializer for user logout"""
+
+    refresh = serializers.CharField(required=True)
+
+    def validate(self, attrs):
+        """Validate refresh token"""
+        self.token = attrs.get('refresh')
+        return attrs
+    
+    def save(self, **kwargs):
+        """Blacklist the refresh token"""
+        try:
+            RefreshToken(self.token).blacklist()
+        except Exception as e:
+            raise serializers.ValidationError(f"Invalid or expired token: {str(e)}")
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    """Serializer for AuditLog model"""
+    
+    user_name = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = AuditLog
+        fields = [
+            'id', 'user', 'user_name', 'action', 'table_name',
+            'record_id', 'details', 'created_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'user_name']
+    
+    def get_user_name(self, obj):
+        return obj.user.get_full_name() if obj.user else "System"
+
+
+class AttendanceSerializer(serializers.ModelSerializer):
+    """Serializer for Attendance model"""
+    
+    user_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True)
+    user_role = serializers.CharField(source='user.role', read_only=True)
+    branch_name = serializers.CharField(source='branch.name', read_only=True)
+    duration = serializers.ReadOnlyField()
+    status = serializers.ReadOnlyField()
+    
+    class Meta:
+        model = Attendance
+        fields = [
+            'id', 'user', 'user_name', 'user_email', 'user_role',
+            'branch', 'branch_name', 'login_time', 'logout_time',
+            'date', 'duration', 'status'
+        ]
+        read_only_fields = [
+            'id', 'login_time', 'date', 'user_name', 
+            'user_email', 'user_role', 'branch_name', 
+            'duration', 'status'
+        ]
