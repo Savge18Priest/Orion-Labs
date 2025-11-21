@@ -100,4 +100,4 @@ class StockLevel(models.Model):
     @property
     def is_low_stock(self):
         """Check if stock is below threshold"""
-        return self.quantity <= self.low_stock_threshold
+        return self.quantity < self.low_stock_threshold

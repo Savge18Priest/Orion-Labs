@@ -94,6 +94,43 @@ const MySalesPage = () => {
           </div>
         </div>
 
+        {/* Quick Filter Buttons */}
+        <div className="flex gap-3 mb-4">
+          <button
+            onClick={() => {
+              const today = new Date().toISOString().split('T')[0];
+              setStartDate(today);
+              setEndDate(today);
+            }}
+            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors flex items-center"
+          >
+            <Calendar className="h-4 w-4 mr-2" />
+            Today's Sales
+          </button>
+          <button
+            onClick={() => {
+              const today = new Date();
+              const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+              setStartDate(weekAgo.toISOString().split('T')[0]);
+              setEndDate(today.toISOString().split('T')[0]);
+            }}
+            className="px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 font-medium rounded-lg transition-colors border border-gray-300 flex items-center"
+          >
+            Last 7 Days
+          </button>
+          <button
+            onClick={() => {
+              const today = new Date();
+              const monthAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+              setStartDate(monthAgo.toISOString().split('T')[0]);
+              setEndDate(today.toISOString().split('T')[0]);
+            }}
+            className="px-4 py-2 bg-white hover:bg-gray-50 text-gray-700 font-medium rounded-lg transition-colors border border-gray-300 flex items-center"
+          >
+            Last 30 Days
+          </button>
+        </div>
+
         {/* Filters */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

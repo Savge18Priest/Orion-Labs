@@ -17,8 +17,13 @@ def reduce_stock_on_sale(sender, instance, created, **kwargs):
     Reduce stock level when a sale is created
     Trigger low stock alert if needed
     """
+    import logging
+    logger = logging.getLogger(__name__)
+    
     if created and not instance.is_voided:
         try:
+            logger.info(f"Processing sale {instance.id}: {instance.quantity} units of {instance.product.name}")
+            
             with transaction.atomic():
                 # Get or create stock level
                 stock, stock_created = StockLevel.objects.get_or_create(
@@ -26,6 +31,8 @@ def reduce_stock_on_sale(sender, instance, created, **kwargs):
                     product=instance.product,
                     defaults={'quantity': 0}
                 )
+                
+                old_quantity = stock.quantity
                 
                 # Reduce stock
                 stock.quantity -= instance.quantity
@@ -35,6 +42,8 @@ def reduce_stock_on_sale(sender, instance, created, **kwargs):
                     stock.quantity = 0
                 
                 stock.save()
+                
+                logger.info(f"Stock updated: {instance.product.name} from {old_quantity} to {stock.quantity}")
                 
                 # Create audit log for sale
                 AuditLog.objects.create(
@@ -63,7 +72,7 @@ def reduce_stock_on_sale(sender, instance, created, **kwargs):
                         product_name=instance.product.name,
                         branch_name=instance.branch.name,
                         remaining_quantity=stock.quantity,
-                        minimum_stock=stock.minimum_stock,
+                        minimum_stock=stock.low_stock_threshold,
                         owner_phone=None  # Not used for Telegram
                     )
         

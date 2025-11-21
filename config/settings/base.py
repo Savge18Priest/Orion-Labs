@@ -252,6 +252,52 @@ SPECTACULAR_SETTINGS = {
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'COMPONENT_SPLIT_REQUEST': True,
+    
+    # UI Customization
+    'SWAGGER_UI_SETTINGS': {
+        'deepLinking': True,
+        'persistAuthorization': True,
+        'displayOperationId': True,
+        'defaultModelsExpandDepth': 2,
+        'defaultModelExpandDepth': 2,
+        'defaultModelRendering': 'model',
+        'displayRequestDuration': True,
+        'docExpansion': 'list',
+        'filter': True,
+        'showExtensions': True,
+        'showCommonExtensions': True,
+        'syntaxHighlight.theme': 'monokai',
+    },
+    
+    # Branding
+    'SWAGGER_UI_FAVICON_HREF': '/static/favicon.ico',
+    'SERVERS': [
+        {'url': 'http://127.0.0.1:8000', 'description': 'Local Development Server'},
+        {'url': 'http://localhost:8000', 'description': 'Localhost'},
+    ],
+    
+    # Security
+    'SECURITY': [
+        {
+            'Bearer': {
+                'type': 'http',
+                'scheme': 'bearer',
+                'bearerFormat': 'JWT',
+            }
+        }
+    ],
+    
+    # Additional Settings
+    'SORT_OPERATIONS': False,
+    'SCHEMA_PATH_PREFIX': '/api',
+    'TAGS': [
+        {'name': 'Authentication', 'description': 'User authentication and management'},
+        {'name': 'Users', 'description': 'User profile and management operations'},
+        {'name': 'Branches', 'description': 'Pharmacy branch management'},
+        {'name': 'Products', 'description': 'Product inventory management'},
+        {'name': 'Sales', 'description': 'Sales transactions and reporting'},
+        {'name': 'Audit', 'description': 'Audit log tracking'},
+    ],
 }
 
 

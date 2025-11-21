@@ -13,7 +13,7 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
     last_name: '',
     phone: '',
     role: 'attendant',
-    branch: user?.branch || '',
+    branch: '',
     is_active: true,
   });
   const [errors, setErrors] = useState({});
@@ -46,23 +46,6 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
     return password.join('');
   };
 
-  // Fetch branches
-  const { data: branches = [] } = useQuery({
-    queryKey: ['branches'],
-    queryFn: async () => {
-      const response = await fetch('http://127.0.0.1:8000/api/auth/branches/', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
-        },
-      });
-      if (!response.ok) throw new Error('Failed to fetch branches');
-      const data = await response.json();
-      // Handle both array and paginated response
-      return Array.isArray(data) ? data : (data.results || []);
-    },
-    enabled: isOpen,
-  });
-
   useEffect(() => {
     if (employee) {
       setFormData({
@@ -73,7 +56,7 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
         last_name: employee.last_name || '',
         phone: employee.phone || '',
         role: employee.role || 'attendant',
-        branch: employee.branch || user?.branch || '',
+        branch: employee.branch || '',
         is_active: employee.is_active ?? true,
       });
     } else {
@@ -87,7 +70,7 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
         last_name: '',
         phone: '',
         role: 'attendant',
-        branch: user?.branch || '',
+        branch: '',
         is_active: true,
       });
     }
@@ -490,21 +473,16 @@ const AddEmployeeModal = ({ isOpen, onClose, employee, onSuccess }) => {
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Branch <span className="text-gray-500 text-xs">(Optional - defaults to your branch)</span>
               </label>
-              <select
+              <input
+                type="text"
                 name="branch"
                 value={formData.branch}
                 onChange={handleChange}
+                placeholder="Enter branch name"
                 className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                   errors.branch ? 'border-red-500' : 'border-gray-300'
                 }`}
-              >
-                <option value="">Use my branch (default)</option>
-                {branches.map(branch => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
+              />
               {errors.branch && (
                 <p className="text-red-500 text-xs mt-1">{errors.branch}</p>
               )}

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
-import { Search, Plus, Minus, ShoppingCart, DollarSign, Smartphone, AlertTriangle, CheckCircle, PackagePlus, Trash2, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Plus, Minus, ShoppingCart, DollarSign, Smartphone, AlertTriangle, CheckCircle, PackagePlus, Trash2, X, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { productsAPI, salesAPI } from '../services/api';
 import { addPendingSale } from '../services/db';
 import { useAuth } from '../contexts/AuthContext';
@@ -364,112 +365,119 @@ const SalesEntry = () => {
               </div>
 
               {cart.length > 0 ? (
-                <div className="space-y-3">
-                  {cart.map((item) => (
-                    <div key={item.id} className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                      <div className="flex justify-between items-start mb-3">
-                        <div className="flex-1">
-                          <h3 className="font-medium text-gray-900">{item.product.name}</h3>
-                          <p className="text-sm text-gray-500">{item.product.category}</p>
-                          <p className="text-sm text-gray-600 mt-1">₵{item.product.price} each</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeFromCart(item.id)}
-                          className="text-red-600 hover:text-red-800 p-1"
+                <div>
+                  {/* Cart Summary - Fixed at Top */}
+                  <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-lg p-4 mb-4 text-white shadow-lg sticky top-0 z-10">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="text-sm opacity-90">Subtotal</p>
+                        <p className="text-xs opacity-75">{cartItemCount} items</p>
+                      </div>
+                      <p className="text-3xl font-bold">₵{cartTotal}</p>
+                    </div>
+                  </div>
+
+                  {/* Cart Items - Grid of Cards */}
+                  <div className="max-h-[500px] overflow-y-auto mb-4 pr-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {cart.map((item) => (
+                        <div 
+                          key={item.id} 
+                          className="bg-white border-2 border-gray-200 rounded-xl p-4 hover:border-primary-400 hover:shadow-lg transition-all relative group"
                         >
-                          <Trash2 className="h-5 w-5" />
-                        </button>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
+                          {/* Remove Button */}
                           <button
                             type="button"
-                            onClick={() => updateCartItemQuantity(item.id, item.quantity - 1)}
-                            className="p-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                            onClick={() => removeFromCart(item.id)}
+                            className="absolute top-2 right-2 text-gray-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-full transition-all opacity-0 group-hover:opacity-100"
                           >
-                            <Minus className="h-4 w-4" />
+                            <X className="h-4 w-4" />
                           </button>
-                          <input
-                            type="number"
-                            value={item.quantity}
-                            onChange={(e) => updateCartItemQuantity(item.id, parseInt(e.target.value) || 1)}
-                            className="w-16 text-center font-medium border border-gray-300 rounded-lg p-2"
-                            min="1"
-                            max={item.product.current_stock}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => updateCartItemQuantity(item.id, item.quantity + 1)}
-                            className="p-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
-                            disabled={item.quantity >= item.product.current_stock}
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                          <span className="text-xs text-gray-500 ml-2">
-                            of {item.product.current_stock}
-                          </span>
-                        </div>
-                        <p className="font-bold text-lg text-gray-900">
-                          ₵{(item.quantity * parseFloat(item.product.price)).toFixed(2)}
-                        </p>
-                      </div>
 
-                      {item.product.is_low_stock && (
-                        <div className="flex items-center text-xs text-amber-600 mt-2">
-                          <AlertTriangle className="h-3 w-3 mr-1" />
-                          Low stock warning
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                          {/* Product Name */}
+                          <div className="mb-3 pr-6">
+                            <h3 className="font-bold text-gray-900 text-base leading-tight line-clamp-2">
+                              {item.product.name}
+                            </h3>
+                            <div className="flex items-center gap-2 mt-1">
+                              <p className="text-xs text-gray-500">{item.product.category}</p>
+                              <span className="text-xs text-gray-400">• {item.product.current_stock} in stock</span>
+                            </div>
+                            {item.product.is_low_stock && (
+                              <span className="inline-flex items-center text-xs text-amber-600 mt-1">
+                                <AlertTriangle className="h-3 w-3 mr-0.5" />
+                                Low stock
+                              </span>
+                            )}
+                          </div>
 
-                  {/* Cart Summary */}
-                  <div className="bg-primary-50 border-2 border-primary-200 rounded-lg p-4 mt-4">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="text-gray-700">Subtotal ({cartItemCount} items):</span>
-                      <span className="font-semibold text-gray-900">₵{cartTotal}</span>
-                    </div>
-                    <div className="flex justify-between items-center pt-2 border-t border-primary-300">
-                      <span className="font-bold text-gray-900">Total Amount:</span>
-                      <span className="font-bold text-2xl text-primary-600">₵{cartTotal}</span>
+                          {/* Quantity Controls in Card */}
+                          <div className="flex items-center justify-center gap-3 mb-3 bg-gray-50 rounded-lg p-2">
+                            <button
+                              type="button"
+                              onClick={() => updateCartItemQuantity(item.id, item.quantity - 1)}
+                              className="p-1.5 bg-white hover:bg-primary-50 border border-gray-300 hover:border-primary-400 rounded-md transition-colors"
+                            >
+                              <Minus className="h-4 w-4 text-gray-700" />
+                            </button>
+                            <span className="text-lg font-bold text-gray-900 min-w-[2.5rem] text-center">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateCartItemQuantity(item.id, item.quantity + 1)}
+                              className="p-1.5 bg-white hover:bg-primary-50 border border-gray-300 hover:border-primary-400 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+                              disabled={item.quantity >= item.product.current_stock}
+                            >
+                              <Plus className="h-4 w-4 text-gray-700" />
+                            </button>
+                          </div>
+
+                          {/* Price */}
+                          <div className="text-center pt-3 border-t border-gray-200">
+                            <p className="text-xs text-gray-500">₵{item.product.price} × {item.quantity}</p>
+                            <p className="text-xl font-bold text-primary-600 mt-1">
+                              ₵{(item.quantity * parseFloat(item.product.price)).toFixed(2)}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
                   {/* Payment Type */}
-                  <div className="mt-6">
-                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
                       Payment Method
                     </label>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
                         onClick={() => setPaymentType('cash')}
-                        className={`p-4 rounded-lg border-2 transition-all ${
+                        className={`p-3 rounded-lg border-2 transition-all ${
                           paymentType === 'cash'
                             ? 'border-primary-600 bg-primary-50'
                             : 'border-gray-300 bg-white hover:bg-gray-50'
                         }`}
                       >
-                        <DollarSign className={`h-8 w-8 mx-auto mb-2 ${
+                        <DollarSign className={`h-6 w-6 mx-auto mb-1 ${
                           paymentType === 'cash' ? 'text-primary-600' : 'text-gray-400'
                         }`} />
-                        <span className="font-medium">Cash</span>
+                        <span className="text-sm font-medium">Cash</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setPaymentType('momo')}
-                        className={`p-4 rounded-lg border-2 transition-all ${
+                        className={`p-3 rounded-lg border-2 transition-all ${
                           paymentType === 'momo'
                             ? 'border-primary-600 bg-primary-50'
                             : 'border-gray-300 bg-white hover:bg-gray-50'
                         }`}
                       >
-                        <Smartphone className={`h-8 w-8 mx-auto mb-2 ${
+                        <Smartphone className={`h-6 w-6 mx-auto mb-1 ${
                           paymentType === 'momo' ? 'text-primary-600' : 'text-gray-400'
                         }`} />
-                        <span className="font-medium">Mobile Money</span>
+                        <span className="text-sm font-medium">Mobile Money</span>
                       </button>
                     </div>
                   </div>
@@ -478,7 +486,7 @@ const SalesEntry = () => {
                   <button
                     onClick={handleSubmit}
                     disabled={cart.length === 0 || createSaleMutation.isPending}
-                    className="w-full btn-primary flex items-center justify-center text-lg py-4 mt-4"
+                    className="w-full btn-primary flex items-center justify-center text-lg py-4"
                   >
                     {createSaleMutation.isPending ? (
                       <>
@@ -565,6 +573,17 @@ const SalesEntry = () => {
                         </button>
                       </div>
                     )}
+                    
+                    {/* View All Sales Link */}
+                    <Link 
+                      to="/my-sales" 
+                      className="mt-3 block w-full text-center py-2.5 px-4 bg-primary-50 hover:bg-primary-100 text-primary-700 font-medium rounded-lg transition-colors border border-primary-200 hover:border-primary-300"
+                    >
+                      <span className="flex items-center justify-center">
+                        View All Sales
+                        <ArrowRight className="h-4 w-4 ml-2" />
+                      </span>
+                    </Link>
                   </>
                 ) : (
                   <p className="text-sm text-gray-500 text-center py-8">No recent sales</p>

@@ -17,12 +17,16 @@ const RestockPage = () => {
   const { data: lowStockData, isLoading } = useQuery({
     queryKey: ['stock', 'low'],
     queryFn: () => stockAPI.lowStock(),
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   // Fetch stock summary
   const { data: summaryData } = useQuery({
     queryKey: ['stock', 'summary'],
     queryFn: () => stockAPI.list(),
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 
   const lowStockItems = lowStockData?.data?.results || [];

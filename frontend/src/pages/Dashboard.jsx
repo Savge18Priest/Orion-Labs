@@ -9,6 +9,8 @@ import SyncStatus from '../components/SyncStatus';
 const Dashboard = () => {
   const { user } = useAuth();
   const [period, setPeriod] = useState('weekly'); // today, weekly
+  const [activityPage, setActivityPage] = useState(1);
+  const activityPerPage = 5;
 
   // Fetch summary
   const { data: summaryData, isLoading: summaryLoading } = useQuery({
@@ -233,8 +235,8 @@ const Dashboard = () => {
                           <p className="text-sm text-gray-600">{item.branch_name}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-lg font-bold text-red-600">{item.current_stock}</p>
-                          <p className="text-xs text-gray-500">Min: {item.minimum_stock}</p>
+                          <p className="text-lg font-bold text-red-600">{item.quantity}</p>
+                          <p className="text-xs text-gray-500">Min: {item.low_stock_threshold}</p>
                         </div>
                       </div>
                     ))
@@ -458,12 +460,21 @@ const Dashboard = () => {
             {/* Recent Activity - Owner Only */}
             {user?.role === 'owner' && recentActivityData && recentActivityData.length > 0 && (
               <div className="card mt-6">
-                <div className="flex items-center mb-4">
-                  <Activity className="h-5 w-5 text-primary-600 mr-2" />
-                  <h3 className="text-lg font-bold text-gray-900">Recent Sales Activity</h3>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center">
+                    <Activity className="h-5 w-5 text-primary-600 mr-2" />
+                    <h3 className="text-lg font-bold text-gray-900">Recent Sales Activity</h3>
+                  </div>
+                  {recentActivityData && recentActivityData.length > activityPerPage && (
+                    <span className="text-sm text-gray-500">
+                      Page {activityPage} of {Math.ceil(recentActivityData.length / activityPerPage)}
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  {recentActivityData.map((sale) => (
+                  {recentActivityData && recentActivityData
+                    .slice((activityPage - 1) * activityPerPage, activityPage * activityPerPage)
+                    .map((sale) => (
                     <div 
                       key={sale.id} 
                       className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
@@ -496,6 +507,29 @@ const Dashboard = () => {
                     </div>
                   ))}
                 </div>
+                {recentActivityData && recentActivityData.length > activityPerPage && (
+                  <div className="flex items-center justify-between pt-4 mt-4 border-t border-gray-200">
+                    <button
+                      onClick={() => setActivityPage(prev => Math.max(1, prev - 1))}
+                      disabled={activityPage === 1}
+                      className="flex items-center text-sm text-gray-600 hover:text-gray-900 disabled:text-gray-400 disabled:cursor-not-allowed font-medium"
+                    >
+                      <ArrowRight className="h-4 w-4 mr-1 rotate-180" />
+                      Previous
+                    </button>
+                    <span className="text-sm text-gray-500">
+                      {((activityPage - 1) * activityPerPage) + 1}-{Math.min(activityPage * activityPerPage, recentActivityData.length)} of {recentActivityData.length}
+                    </span>
+                    <button
+                      onClick={() => setActivityPage(prev => Math.min(Math.ceil(recentActivityData.length / activityPerPage), prev + 1))}
+                      disabled={activityPage >= Math.ceil(recentActivityData.length / activityPerPage)}
+                      className="flex items-center text-sm text-gray-600 hover:text-gray-900 disabled:text-gray-400 disabled:cursor-not-allowed font-medium"
+                    >
+                      Next
+                      <ArrowRight className="h-4 w-4 ml-1" />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </>

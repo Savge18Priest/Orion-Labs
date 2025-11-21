@@ -54,9 +54,11 @@ class SaleAdmin(admin.ModelAdmin):
     
     def total_price_display(self, obj):
         """Display formatted price"""
+        # Convert to float first to ensure proper formatting
+        price = float(obj.total_price)
         return format_html(
-            '<strong style="color: #28a745;">GH₵ {:.2f}</strong>',
-            obj.total_price
+            '<strong style="color: #28a745;">GH₵ {}</strong>',
+            f'{price:.2f}'
         )
     total_price_display.short_description = 'Total'
     total_price_display.admin_order_field = 'total_price'
