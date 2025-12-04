@@ -71,6 +71,14 @@ class User(AbstractUser):
     )
     must_change_password = models.BooleanField(default=False, help_text='User must change password on next login')
     password_expires_at = models.DateTimeField(null=True, blank=True, help_text='Temporary password expiration date')
+    
+    # Access permissions stored as JSON
+    permissions = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Custom access permissions for the user'
+    )
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     

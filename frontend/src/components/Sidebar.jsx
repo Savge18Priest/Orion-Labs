@@ -73,6 +73,14 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
         bgColor: 'bg-emerald-50',
         hoverColor: 'hover:bg-emerald-100',
       },
+      {
+        icon: Settings,
+        label: 'Settings',
+        path: '/settings',
+        color: 'text-gray-600',
+        bgColor: 'bg-gray-50',
+        hoverColor: 'hover:bg-gray-100',
+      },
     ] : []),
     
     // Manager and Owner items
@@ -99,8 +107,8 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
       },
       {
         icon: FileText,
-        label: 'Reports',
-        path: '/reports',
+        label: 'Sales Analytics',
+        path: '/admin-reports',
         color: 'text-blue-600',
         bgColor: 'bg-blue-50',
         hoverColor: 'hover:bg-blue-100',

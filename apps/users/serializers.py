@@ -53,17 +53,58 @@ class UserSerializer(serializers.ModelSerializer):
     pharmacy_name = serializers.SerializerMethodField()
     branch_name = serializers.SerializerMethodField()
     full_name = serializers.SerializerMethodField()
+    branch = serializers.CharField(required=False, allow_blank=True, allow_null=True, help_text="Branch name or UUID")
     
     class Meta:
         model = User
         fields = [
             'id', 'email', 'phone', 'first_name', 'last_name', 'full_name',
-            'role', 'branch', 'pharmacy_name', 'branch_name', 'is_active', 'must_change_password', 'created_at'
+            'role', 'branch', 'pharmacy_name', 'branch_name', 'is_active', 
+            'must_change_password', 'permissions', 'created_at'
         ]
         read_only_fields = ['id', 'created_at', 'full_name', 'pharmacy_name', 'branch_name']
         extra_kwargs = {
             'password': {'write_only': True}
         }
+    
+    def validate_branch(self, value):
+        """Handle branch as either UUID or name"""
+        import uuid as uuid_module
+        
+        if not value:
+            return None
+            
+        # Try parsing as UUID first
+        try:
+            branch_uuid = uuid_module.UUID(str(value))
+            try:
+                return Branch.objects.get(id=branch_uuid)
+            except Branch.DoesNotExist:
+                raise serializers.ValidationError(f"Branch with ID {value} not found")
+        except (ValueError, AttributeError):
+            # Not a UUID, treat as branch name
+            request = self.context.get('request')
+            request_user = request.user if request and hasattr(request, 'user') else None
+            
+            if request_user and request_user.branch:
+                # Look for branch with same pharmacy_name and this name
+                branch_obj = Branch.objects.filter(
+                    pharmacy_name=request_user.branch.pharmacy_name,
+                    name=value
+                ).first()
+                
+                if not branch_obj:
+                    # Create new branch under the same pharmacy
+                    branch_obj = Branch.objects.create(
+                        pharmacy_name=request_user.branch.pharmacy_name,
+                        name=value,
+                        location=request_user.branch.location,
+                        phone=request_user.branch.phone,
+                        owner=request_user.branch.owner
+                    )
+                return branch_obj
+            else:
+                raise serializers.ValidationError("Cannot resolve branch name without pharmacy context")
     
     def get_pharmacy_name(self, obj):
         return obj.branch.pharmacy_name if obj.branch else None
@@ -73,6 +114,16 @@ class UserSerializer(serializers.ModelSerializer):
     
     def get_full_name(self, obj):
         return obj.get_full_name()
+    
+    def to_representation(self, instance):
+        """Convert branch object to UUID string for output"""
+        representation = super().to_representation(instance)
+        # Ensure branch is output as UUID string, not the Branch object's str representation
+        if instance.branch:
+            representation['branch'] = str(instance.branch.id)
+        else:
+            representation['branch'] = None
+        return representation
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
@@ -83,6 +134,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
     location = serializers.CharField(write_only=True, required=False, help_text="Pharmacy location (for owners)")
     pharmacy_name = serializers.CharField(write_only=True, required=False, help_text="Pharmacy business name (for owners)")
     branch_name = serializers.CharField(write_only=True, required=False, help_text="Branch name (for owners)")
+    branch = serializers.CharField(required=False, allow_blank=True, help_text="Branch name or UUID - will create if doesn't exist")
     
     class Meta:
         model = User
@@ -119,65 +171,103 @@ class UserCreateSerializer(serializers.ModelSerializer):
         from django.core.mail import send_mail
         from django.template.loader import render_to_string
         from django.conf import settings
+        import uuid
         
         validated_data.pop('password_confirm')
         password = validated_data.pop('password')
         location = validated_data.pop('location', None)
         pharmacy_name = validated_data.pop('pharmacy_name', None)
         branch_name = validated_data.pop('branch_name', None)
+        branch_input = validated_data.pop('branch', None)
         
         # Store password for email (before hashing)
         plain_password = password
         
-        # If user is an owner without a branch, create default branch
-        if validated_data.get('role') == 'owner' and not validated_data.get('branch'):
-            if location and pharmacy_name and branch_name:
-                # Create branch with pharmacy name and branch name
-                branch = Branch.objects.create(
-                    pharmacy_name=pharmacy_name,
-                    name=branch_name,
-                    location=location,
-                    phone=validated_data.get('phone'),
-                    owner_id=None  # Will be updated after user creation
-                )
-                validated_data['branch'] = branch
+        # Get the request user for context
+        request = self.context.get('request')
+        request_user = request.user if request and hasattr(request, 'user') else None
+        
+        # Handle branch assignment/creation
+        branch_obj = None
+        
+        # Try to determine if branch_input is a UUID or a name
+        if branch_input:
+            # Try parsing as UUID first
+            try:
+                branch_uuid = uuid.UUID(str(branch_input))
+                # It's a valid UUID, try to get the branch
+                try:
+                    branch_obj = Branch.objects.get(id=branch_uuid)
+                except Branch.DoesNotExist:
+                    raise serializers.ValidationError({"branch": f"Branch with ID {branch_input} not found"})
+            except (ValueError, AttributeError):
+                # Not a UUID, treat as branch name
+                # Try to find branch by name within the same pharmacy
+                if request_user and request_user.branch:
+                    # Look for branch with same pharmacy_name and this name
+                    branch_obj = Branch.objects.filter(
+                        pharmacy_name=request_user.branch.pharmacy_name,
+                        name=branch_input
+                    ).first()
+                    
+                    if not branch_obj:
+                        # Create new branch under the same pharmacy
+                        branch_obj = Branch.objects.create(
+                            pharmacy_name=request_user.branch.pharmacy_name,
+                            name=branch_input,
+                            location=request_user.branch.location,  # Default to main branch location
+                            phone=request_user.branch.phone,  # Default to main branch phone
+                            owner=request_user.branch.owner
+                        )
+                else:
+                    raise serializers.ValidationError({"branch": "Cannot create branch without pharmacy context"})
         
         # If creating an employee and no branch specified, use request user's branch
-        elif validated_data.get('role') != 'owner' and not validated_data.get('branch'):
-            request = self.context.get('request')
-            if request and hasattr(request, 'user') and request.user.branch:
-                validated_data['branch'] = request.user.branch
+        elif validated_data.get('role') != 'owner':
+            if request_user and request_user.branch:
+                branch_obj = request_user.branch
         
-        # For non-owner users created by owners, set temporary password flags
-        request = self.context.get('request')
-        is_employee_creation = (
-            validated_data.get('role') != 'owner' and 
-            request and hasattr(request, 'user') and 
-            request.user.role == 'owner'
+        # For owners creating a new pharmacy, we'll create the branch AFTER creating the user
+        owner_needs_branch = (
+            validated_data.get('role') == 'owner' and 
+            not branch_obj and 
+            location and pharmacy_name and branch_name
         )
         
-        if is_employee_creation:
-            validated_data['must_change_password'] = True
-            validated_data['password_expires_at'] = timezone.now() + timedelta(days=7)
+        # Assign the branch object if we have one
+        if branch_obj:
+            validated_data['branch'] = branch_obj
+        
+        # All users created by admin must change their password on first login
+        validated_data['must_change_password'] = True
+        validated_data['password_expires_at'] = timezone.now() + timedelta(days=7)
         
         user = User.objects.create_user(**validated_data)
         user.set_password(password)
         user.save()
         
-        # Update branch owner if we created a branch for an owner
-        if user.role == 'owner' and user.branch and not user.branch.owner:
-            user.branch.owner = user
-            user.branch.save()
+        # Create branch for new owner AFTER user is created
+        if owner_needs_branch:
+            branch_obj = Branch.objects.create(
+                pharmacy_name=pharmacy_name,
+                name=branch_name,
+                location=location,
+                phone=validated_data.get('phone') or user.phone,
+                owner=user  # Now we can set the owner
+            )
+            # Assign branch to user
+            user.branch = branch_obj
+            user.save()
         
-        # Send email with credentials for employee accounts
-        if is_employee_creation and user.branch:
+        # Send email with credentials for all new accounts
+        if user.branch:
             try:
                 # Build change password URL (frontend URL)
-                frontend_url = settings.CORS_ALLOWED_ORIGINS[0] if settings.CORS_ALLOWED_ORIGINS else 'http://localhost:3000'
+                frontend_url = settings.CORS_ALLOWED_ORIGINS[0] if settings.CORS_ALLOWED_ORIGINS else 'http://localhost:5173'
                 change_password_url = f"{frontend_url}/change-password"
                 
                 # Render email template
-                html_message = render_to_string('users/employee_credentials_email.html', {
+                html_message = render_to_string('users/pharmacy-welcome-email.html', {
                     'pharmacy_name': user.branch.pharmacy_name,
                     'branch_name': user.branch.name,
                     'employee_name': user.get_full_name(),
@@ -185,6 +275,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
                     'password': plain_password,
                     'role': user.get_role_display(),
                     'change_password_url': change_password_url,
+                    'owner_email': user.branch.owner.email if user.branch.owner else 'support@pharmacy.com',
                 })
                 
                 # Send email
@@ -222,21 +313,27 @@ class LoginSerializer(serializers.Serializer):
             user = authenticate(username=email, password=password)
             
             if not user:
-                raise serializers.ValidationError("Invalid email or password")
+                raise serializers.ValidationError({
+                    "detail": "The email or password you entered is incorrect. Please check your credentials and try again."
+                })
             
             if not user.is_active:
-                raise serializers.ValidationError("User account is disabled")
+                raise serializers.ValidationError({
+                    "detail": "Your account has been deactivated. Please contact your administrator for assistance."
+                })
             
             # Check if temporary password has expired
             if user.password_expires_at and timezone.now() > user.password_expires_at:
-                raise serializers.ValidationError(
-                    "Your temporary password has expired. Please contact your administrator for a new password."
-                )
+                raise serializers.ValidationError({
+                    "detail": "Your temporary password has expired. Please contact your administrator for a new password."
+                })
 
             attrs['user'] = user
             return attrs
         else:
-            raise serializers.ValidationError("Must include email and password")
+            raise serializers.ValidationError({
+                "detail": "Please enter both your email and password to login."
+            })
 
 
 class LoginResponseSerializer(serializers.Serializer):

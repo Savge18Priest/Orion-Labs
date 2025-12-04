@@ -50,9 +50,28 @@ class SaleViewSet(viewsets.ModelViewSet):
             today = timezone.now().date()
             if period_param == 'today':
                 queryset = queryset.filter(sale_date__date=today)
+            elif period_param == 'yesterday':
+                yesterday = today - timedelta(days=1)
+                queryset = queryset.filter(sale_date__date=yesterday)
             elif period_param == 'weekly':
                 # Get sales from the last 7 days
                 start_date = today - timedelta(days=7)
+                queryset = queryset.filter(sale_date__date__gte=start_date)
+            elif period_param == 'monthly':
+                # Get sales from the last 30 days
+                start_date = today - timedelta(days=30)
+                queryset = queryset.filter(sale_date__date__gte=start_date)
+            elif period_param == 'quarterly':
+                # Get sales from the last 90 days (quarter)
+                start_date = today - timedelta(days=90)
+                queryset = queryset.filter(sale_date__date__gte=start_date)
+            elif period_param == 'half_year':
+                # Get sales from the last 180 days (6 months)
+                start_date = today - timedelta(days=180)
+                queryset = queryset.filter(sale_date__date__gte=start_date)
+            elif period_param == 'yearly':
+                # Get sales from the last 365 days (year)
+                start_date = today - timedelta(days=365)
                 queryset = queryset.filter(sale_date__date__gte=start_date)
         
         # Filter by date if provided (overrides period)

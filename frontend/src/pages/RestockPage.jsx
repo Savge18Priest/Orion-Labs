@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Package, Plus, TrendingUp, ShoppingCart, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Package, Plus, TrendingUp, ShoppingCart, Trash2, X, Clock } from 'lucide-react';
 import { stockAPI, productsAPI } from '../services/api';
 import Header from '../components/Header';
 import RestockModal from '../components/RestockModal';
@@ -157,10 +157,36 @@ const RestockPage = () => {
                   <div className="mb-3">
                     <h3 className="font-bold text-gray-900 text-lg">{item.product_name}</h3>
                     <p className="text-sm text-red-600 font-medium">
-                      Only {item.quantity} left (threshold: {item.low_stock_threshold})
+                      Only {item.quantity} left
                     </p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <label className="text-xs text-gray-600">Alert threshold:</label>
+                      <input
+                        type="number"
+                        defaultValue={item.low_stock_threshold}
+                        onBlur={(e) => {
+                          const newThreshold = parseInt(e.target.value);
+                          if (newThreshold > 0 && newThreshold !== item.low_stock_threshold) {
+                            // Update threshold via API
+                            fetch(`http://127.0.0.1:8000/api/stock/${item.id}/`, {
+                              method: 'PATCH',
+                              headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
+                              },
+                              body: JSON.stringify({ low_stock_threshold: newThreshold })
+                            }).then(() => {
+                              queryClient.invalidateQueries({ queryKey: ['stock'] });
+                            });
+                          }
+                        }}
+                        min="1"
+                        className="w-20 px-2 py-1 text-sm border border-gray-300 rounded focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      />
+                      <span className="text-xs text-gray-500">units</span>
+                    </div>
                     <p className="text-xs text-gray-500 flex items-center mt-1">
-                      <span className="mr-1">⏱</span> Last: {item.quantity} units ({getTimeSince(item.updated_at)})
+                      <Clock className="h-3 w-3 mr-1" /> Last updated {getTimeSince(item.updated_at)}
                     </p>
                   </div>
                   
@@ -168,8 +194,8 @@ const RestockPage = () => {
                     onClick={() => handleRestockClick(item)}
                     className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3 px-4 rounded-lg flex items-center justify-center transition-colors"
                   >
-                    <Plus className="h-5 w-5 mr-2" />
-                    Add to Restock Cart
+                    <Package className="h-5 w-5 mr-2" />
+                    Restock Now
                   </button>
                 </div>
               ))}

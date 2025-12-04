@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to {{ pharmacy_name }}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f8f9fa;
+            padding: 40px 20px;
+            line-height: 1.6;
+        }
+        
+        .email-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            padding: 48px 40px;
+            text-align: center;
+        }
+        
+        .logo-container {
+            margin: 0 auto 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .header h1 {
+            color: white;
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            letter-spacing: -0.3px;
+        }
+        
+        .header p {
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 15px;
+            font-weight: 400;
+        }
+        
+        .content {
+            padding: 48px 40px;
+        }
+        
+        .greeting {
+            font-size: 17px;
+            color: #111827;
+            margin-bottom: 24px;
+            font-weight: 500;
+        }
+        
+        .message {
+            color: #4b5563;
+            font-size: 15px;
+            margin-bottom: 32px;
+            line-height: 1.7;
+        }
+        
+        .credentials-box {
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 28px;
+            margin-bottom: 32px;
+        }
+        
+        .credentials-box h3 {
+            color: #111827;
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            letter-spacing: -0.2px;
+        }
+        
+        .credential-item {
+            margin-bottom: 18px;
+        }
+        
+        .credential-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .credential-label {
+            display: block;
+            color: #6b7280;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+        
+        .credential-value {
+            display: block;
+            color: #111827;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: 'SF Mono', 'Monaco', 'Courier New', monospace;
+            background-color: white;
+            padding: 14px 16px;
+            border-radius: 4px;
+            border: 1px solid #e5e7eb;
+        }
+        
+        .button-container {
+            text-align: center;
+            margin: 32px 0;
+        }
+        
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            color: white;
+            text-decoration: none;
+            padding: 15px 40px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 15px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 1px 3px rgba(5, 150, 105, 0.3);
+            letter-spacing: 0.2px;
+        }
+        
+        .button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+        }
+        
+        .divider {
+            height: 1px;
+            background-color: #e5e7eb;
+            margin: 32px 0;
+        }
+        
+        .security-note {
+            background-color: #fef3c7;
+            border-left: 3px solid #f59e0b;
+            padding: 18px 20px;
+            border-radius: 4px;
+            margin-bottom: 32px;
+        }
+        
+        .security-note p {
+            color: #92400e;
+            font-size: 14px;
+            margin: 0;
+            line-height: 1.6;
+        }
+        
+        .security-note strong {
+            color: #78350f;
+            font-weight: 600;
+        }
+        
+        .reset-link {
+            text-align: center;
+            margin: 24px 0;
+        }
+        
+        .reset-link a {
+            color: #059669;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .reset-link a:hover {
+            text-decoration: underline;
+        }
+        
+        .footer {
+            background-color: #f9fafb;
+            padding: 32px 40px;
+            text-align: center;
+            color: #6b7280;
+            font-size: 13px;
+            border-top: 1px solid #e5e7eb;
+        }
+        
+        .footer p {
+            margin-bottom: 6px;
+        }
+        
+        .footer strong {
+            color: #374151;
+            font-weight: 600;
+        }
+        
+        .footer a {
+            color: #059669;
+            text-decoration: none;
+        }
+        
+        .footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="email-container">
+        <div class="header">
+            <div class="logo-container">
+                <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="32" cy="32" r="32" fill="white"/>
+                    <path d="M32 16C23.1634 16 16 23.1634 16 32C16 40.8366 23.1634 48 32 48C40.8366 48 48 40.8366 48 32C48 23.1634 40.8366 16 32 16ZM38 33.5H33.5V38C33.5 38.8284 32.8284 39.5 32 39.5C31.1716 39.5 30.5 38.8284 30.5 38V33.5H26C25.1716 33.5 24.5 32.8284 24.5 32C24.5 31.1716 25.1716 30.5 26 30.5H30.5V26C30.5 25.1716 31.1716 24.5 32 24.5C32.8284 24.5 33.5 25.1716 33.5 26V30.5H38C38.8284 30.5 39.5 31.1716 39.5 32C39.5 32.8284 38.8284 33.5 38 33.5Z" fill="#059669"/>
+                </svg>
+            </div>
+            <h1>Welcome to {{ pharmacy_name }}</h1>
+            <p>Your account is ready at {{ branch_name }}</p>
+        </div>
+        
+        <div class="content">
+            <div class="greeting">
+                Hello {{ employee_name }},
+            </div>
+            
+            <p class="message">
+                We're pleased to welcome you to the {{ pharmacy_name }} team. Your employee account has been created and is ready for use. Below you'll find your login credentials to access our pharmacy management system.
+            </p>
+            
+            <div class="credentials-box">
+                <h3>Your Login Credentials</h3>
+                
+                <div class="credential-item">
+                    <span class="credential-label">Email / Username</span>
+                    <span class="credential-value">{{ email }}</span>
+                </div>
+                
+                <div class="credential-item">
+                    <span class="credential-label">Temporary Password</span>
+                    <span class="credential-value">{{ password }}</span>
+                </div>
+                
+                <div class="credential-item">
+                    <span class="credential-label">Your Role</span>
+                    <span class="credential-value">{{ role }}</span>
+                </div>
+            </div>
+            
+            <div class="security-note">
+                <p><strong>Security Reminder:</strong> For your account security, please change your password immediately after your first login.</p>
+            </div>
+            
+            <div class="button-container">
+                <a href="{{ change_password_url }}" class="button">Access Your Account</a>
+            </div>
+            
+            <div class="reset-link">
+                <a href="{{ change_password_url }}">Change Password</a>
+            </div>
+            
+            <div class="divider"></div>
+            
+            <p class="message">
+                If you require assistance or have questions, please contact your pharmacy manager at <a href="mailto:{{ owner_email }}" style="color: #059669; text-decoration: none;">{{ owner_email }}</a>
+            </p>
+        </div>
+        
+        <div class="footer">
+            <p><strong>{{ pharmacy_name }}</strong></p>
+            <p>{{ branch_name }}</p>
+            <p><a href="mailto:{{ owner_email }}">{{ owner_email }}</a></p>
+            <p style="margin-top: 20px; color: #9ca3af;">© 2025 {{ pharmacy_name }}. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>

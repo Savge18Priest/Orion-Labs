@@ -9,16 +9,20 @@ import RoleBasedRedirect from './components/RoleBasedRedirect';
 
 // Pages
 import Login from './pages/Login';
+import RegisterPage from './pages/RegisterPage';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import SalesEntry from './pages/SalesEntry';
 import Dashboard from './pages/Dashboard';
 import RestockPage from './pages/RestockPage';
 import ProductsPage from './pages/ProductsPage';
 import AddProductPage from './pages/AddProductPage';
 import MySalesPage from './pages/MySalesPage';
-import EmployeesPage from './pages/EmployeesPage';
+import EmployeeManagementPage from './pages/EmployeeManagementPage';
 import SettingsPage from './pages/SettingsPage';
 import AttendancePage from './pages/AttendancePage';
 import SalesReportPage from './pages/SalesReportPage';
+import AdminSalesReportPage from './pages/AdminSalesReportPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 
 // Create a client
@@ -41,6 +45,13 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/register" element={
+              <ProtectedRoute>
+                <RegisterPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
             <Route path="/change-password" element={
               <ProtectedRoute>
                 <ChangePasswordPage />
@@ -107,7 +118,7 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Layout>
-                    <EmployeesPage />
+                    <EmployeeManagementPage />
                   </Layout>
                 </ProtectedRoute>
               }
@@ -152,6 +163,17 @@ function App() {
                 <ProtectedRoute>
                   <Layout>
                     <SalesReportPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            
+            <Route
+              path="/admin-reports"
+              element={
+                <ProtectedRoute requireOwner>
+                  <Layout>
+                    <AdminSalesReportPage />
                   </Layout>
                 </ProtectedRoute>
               }

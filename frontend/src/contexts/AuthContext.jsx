@@ -7,6 +7,7 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   useEffect(() => {
     // Check if user is logged in
@@ -14,7 +15,9 @@ export const AuthProvider = ({ children }) => {
     const accessToken = localStorage.getItem('access_token');
     
     if (storedUser && accessToken) {
-      setUser(JSON.parse(storedUser));
+      const userData = JSON.parse(storedUser);
+      setUser(userData);
+      setMustChangePassword(userData.must_change_password || false);
       // Start sync service
       syncService.start();
     }
@@ -33,11 +36,12 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('user', JSON.stringify(userData));
       
       setUser(userData);
+      setMustChangePassword(userData.must_change_password || false);
       
       // Start sync service after login
       syncService.start();
       
-      return { success: true };
+      return { success: true, mustChangePassword: userData.must_change_password || false };
     } catch (error) {
       const message = error.response?.data?.detail || 'Login failed';
       return { success: false, error: message };
@@ -70,6 +74,18 @@ export const AuthProvider = ({ children }) => {
     const updatedUser = { ...storedUser, ...updates };
     localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
+    // Update mustChangePassword state if it's included in updates
+    if ('must_change_password' in updates) {
+      setMustChangePassword(updates.must_change_password);
+    }
+  };
+
+  const clearMustChangePassword = () => {
+    setMustChangePassword(false);
+    const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+    storedUser.must_change_password = false;
+    localStorage.setItem('user', JSON.stringify(storedUser));
+    setUser(storedUser);
   };
 
   const refreshUser = async () => {
@@ -78,6 +94,7 @@ export const AuthProvider = ({ children }) => {
       const userData = response.data;
       localStorage.setItem('user', JSON.stringify(userData));
       setUser(userData);
+      setMustChangePassword(userData.must_change_password || false);
       return userData;
     } catch (error) {
       console.error('Failed to refresh user data:', error);
@@ -91,7 +108,9 @@ export const AuthProvider = ({ children }) => {
     logout,
     updateUser,
     refreshUser,
+    clearMustChangePassword,
     loading,
+    mustChangePassword,
     isAuthenticated: !!user,
     isOwner: user?.role === 'owner',
     isAttendant: user?.role === 'attendant',

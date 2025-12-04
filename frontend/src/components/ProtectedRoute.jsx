@@ -20,10 +20,8 @@ const ProtectedRoute = ({ children, requireOwner = false }) => {
     return <Navigate to="/login" replace />;
   }
 
-  // Redirect to change password if required (except if already on that page)
-  if (user?.must_change_password && location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
-  }
+  // Note: Password change is now optional - users see a warning banner instead of being forced to change
+  // The warning banner is shown in Layout.jsx when user.must_change_password is true
 
   if (requireOwner && !isOwner) {
     return <Navigate to="/sales" replace />;

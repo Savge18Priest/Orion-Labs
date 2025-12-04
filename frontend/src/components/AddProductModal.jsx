@@ -20,7 +20,8 @@ const AddProductModal = ({ isOpen, onClose, searchTerm, onProductAdded }) => {
     name: '',
     category: 'Other',
     price: '',
-    opening_stock: ''
+    opening_stock: '',
+    low_stock_threshold: '10'
   });
   const [similarProducts, setSimilarProducts] = useState([]);
   const [showSimilarWarning, setShowSimilarWarning] = useState(false);
@@ -82,7 +83,8 @@ const AddProductModal = ({ isOpen, onClose, searchTerm, onProductAdded }) => {
       name: '',
       category: 'Other',
       price: '',
-      opening_stock: ''
+      opening_stock: '',
+      low_stock_threshold: '10'
     });
     setSimilarProducts([]);
     setShowSimilarWarning(false);
@@ -241,6 +243,25 @@ const AddProductModal = ({ isOpen, onClose, searchTerm, onProductAdded }) => {
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   Leave empty if you'll add stock later
+                </p>
+              </div>
+
+              {/* Low Stock Threshold */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Low Stock Threshold <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  value={formData.low_stock_threshold}
+                  onChange={(e) => setFormData({ ...formData, low_stock_threshold: e.target.value })}
+                  className="input-field"
+                  placeholder="Minimum quantity before alert"
+                  min="1"
+                  required
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  You'll be alerted when stock falls below this number
                 </p>
               </div>
 
