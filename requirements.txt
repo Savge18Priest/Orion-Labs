@@ -1,42 +1,42 @@
 # Django Core
-Django==5.0.1
-djangorestframework==3.14.0
-djangorestframework-simplejwt==5.3.1
-django-cors-headers==4.3.1
-django-filter==23.5
+Django
+djangorestframework
+djangorestframework-simplejwt
+django-cors-headers
+django-filter
 
 # Database
-psycopg2-binary==2.9.9
-dj-database-url==2.1.0
+psycopg2-binary
+dj-database-url
 
 # Task Queue
-celery==5.3.6
-redis==5.0.1
-django-celery-beat==2.5.0
+celery
+redis
+django-celery-beat
 
 # API Documentation
-drf-spectacular==0.27.0
+drf-spectacular
 
 # WhatsApp/Notifications
-requests==2.31.0
+requests
 
 # Environment Variables
-python-decouple==3.8
+python-decouple
 
 # Utilities
-python-dateutil==2.8.2
+python-dateutil
 
 # Testing
-pytest==7.4.4
-pytest-django==4.7.0
-pytest-cov==4.1.0
-factory-boy==3.3.0
+pytest
+pytest-django
+pytest-cov
+factory-boy
 
 # Development
-black==23.12.1
-flake8==7.0.0
-isort==5.13.2
+black
+flake8
+isort
 
 # Production Server
-gunicorn==21.2.0
-whitenoise==6.6.0
+gunicorn
+whitenoise
